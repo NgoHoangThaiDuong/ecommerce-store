@@ -26,7 +26,6 @@ export const products = pgTable("products", {
   priceCents: integer("price_cents").notNull(),
   currency: text("currency").notNull().default("usd"),
   imageUrl: text("image_url"),
-  /** ImageKit `fileId` for deletes */
   imageKitFileId: text("image_kit_file_id"),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -69,25 +68,21 @@ export const orderItems = pgTable("order_items", {
   unitPriceCents: integer("unit_price_cents").notNull(),
 });
 
-// cascade = “delete children when parent is deleted”; restrict = “don’t delete the parent if any child still points at it.”
 
-// a user can have many orders over time.
 export const usersRelations = relations(users, ({ many }) => ({
   orders: many(orders),
 }));
 
-// the same product can show up on many order lines
+
 export const productsRelations = relations(products, ({ many }) => ({
   orderItems: many(orderItems),
 }));
 
-// each order belongs to exactly one user; each order can have many line items.
 export const ordersRelations = relations(orders, ({ one, many }) => ({
   user: one(users, { fields: [orders.userId], references: [users.id] }),
   items: many(orderItems),
 }));
 
-// each line item is for exactly one order and one product
 export const orderItemsRelations = relations(orderItems, ({ one }) => ({
   order: one(orders, { fields: [orderItems.orderId], references: [orders.id] }),
   product: one(products, { fields: [orderItems.productId], references: [products.id] }),
