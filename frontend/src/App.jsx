@@ -1,6 +1,9 @@
-import { Show, SignInButton, SignUpButton, useAuth, UserButton } from "@clerk/react";
+import {useAuth} from "@clerk/react";
 import PageLoader from "./components/PageLoader";
 import Layout from "./components/Layout";
+import { Route } from "lucide-react";
+import { Routes } from "react-router";
+import HomePage from "./pages/HomePage";
 
 
 function App() {
@@ -9,15 +12,9 @@ function App() {
   if (!isLoaded) return <PageLoader />;
   return (
     <Layout>
-      <header>
-        <Show when="signed-out">
-          <SignInButton mode="modal" />
-          <SignUpButton mode="modal" />
-        </Show>
-        <Show when="signed-in">
-          <UserButton />
-        </Show>
-      </header>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+      </Routes>
     </Layout>
   );
 }
