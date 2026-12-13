@@ -12,6 +12,8 @@ import { SentryDemoPage } from "./pages/SentryDemoPage";
 import OrderDetailPage from "./pages/OrderDetailPage";
 import OrderSummaryPage from "./pages/OrderSummaryPage";
 import OrderChatPage from "./pages/OrderChatPage";
+import AdminProductsPage from "./pages/AdminProductsPage";
+import OrderVideoPage from "./pages/OrderVideoPage";
 
 
 function App() {
@@ -34,6 +36,10 @@ function App() {
         />
         <Route path="/checkout/return" element={<CheckoutReturnPage />} />
         <Route path="/demo-sentry" element={<SentryDemoPage />} />
+        <Route
+          path="/admin"
+          element={isSignedIn ? <AdminProductsPage /> : <Navigate to="/" replace />}
+        />
 
         <Route path="/orders/:id" element={<OrderDetailPage />}>
           <Route index element={<OrderSummaryPage />} />
