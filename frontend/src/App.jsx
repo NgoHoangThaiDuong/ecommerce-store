@@ -1,9 +1,9 @@
 import {useAuth} from "@clerk/react";
 import PageLoader from "./components/PageLoader";
 import Layout from "./components/Layout";
-import { Route } from "lucide-react";
-import { Routes } from "react-router";
+import { Routes, Route } from "react-router";
 import HomePage from "./pages/HomePage";
+import CartPage from "./pages/CartPage";
 
 
 function App() {
@@ -14,6 +14,7 @@ function App() {
     <Layout>
       <Routes>
         <Route path="/" element={<HomePage />} />
+        <Route path="/cart" element={<CartPage />} />
       </Routes>
     </Layout>
   );
