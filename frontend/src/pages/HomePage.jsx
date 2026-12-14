@@ -23,7 +23,7 @@ function HomePage() {
       <TrustStrip />
       
 
-      <section id="catolag" className="scroll-mt-24">
+      <section id="catalog" className="scroll-mt-24">
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-2xl font-bold text-base-content md:text-2xl uppercase font-mono">
