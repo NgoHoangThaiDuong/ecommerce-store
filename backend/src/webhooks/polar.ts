@@ -17,6 +17,26 @@ function checkoutSessionIdFromMetadata(order: Record<string, unknown>) {
   return typeof sessionId === "string" ? sessionId : undefined;
 }
 
+function verifyPolarWebhook(
+  raw: Buffer,
+  headers: { "webhook-id": string; "webhook-timestamp": string; "webhook-signature": string },
+  secret: string,
+) {
+  const candidates = [secret, Buffer.from(secret, "utf8").toString("base64")];
+  let verificationError: unknown;
+
+  for (const candidate of new Set(candidates)) {
+    try {
+      new Webhook(candidate).verify(raw, headers);
+      return;
+    } catch (error) {
+      verificationError = error;
+    }
+  }
+
+  throw verificationError ?? new Error("Polar webhook signature verification failed");
+}
+
 async function alreadyPaid(polarOrderId?: string, checkoutId?: string) {
   if (polarOrderId) {
     const [row] = await db
@@ -82,31 +102,39 @@ async function fulfillCheckoutSession(
 export async function polarWebhookHandler(req: Request, res: Response) {
   const env = getEnv();
 
+  if (!env.POLAR_WEBHOOK_SECRET) {
+    res.status(503).send("Polar webhooks not configured");
+    return;
+  }
+
+  const raw = req.body instanceof Buffer ? req.body : Buffer.from(String(req.body));
+  const id = headerString(req.headers, "webhook-id");
+  const ts = headerString(req.headers, "webhook-timestamp");
+  const sig = headerString(req.headers, "webhook-signature");
+
+  if (!id || !ts || !sig) {
+    res.status(400).json({ error: "Missing webhook headers" });
+    return;
+  }
+
+  let event: { type: string; data?: Record<string, unknown> };
   try {
-    if (!env.POLAR_WEBHOOK_SECRET) {
-      res.status(503).send("Polar webhooks not configured");
-      return;
-    }
-
-    const raw = req.body instanceof Buffer ? req.body : Buffer.from(String(req.body));
-    const wh = new Webhook(Buffer.from(env.POLAR_WEBHOOK_SECRET, "utf8").toString("base64"));
-
-    const id = headerString(req.headers, "webhook-id");
-    const ts = headerString(req.headers, "webhook-timestamp");
-    const sig = headerString(req.headers, "webhook-signature");
-
-    if (!id || !ts || !sig) {
-      res.status(400).json({ error: "Missing webhook headers" });
-      return;
-    }
-
-    wh.verify(raw, { "webhook-id": id, "webhook-timestamp": ts, "webhook-signature": sig });
-
-    const event = JSON.parse(raw.toString("utf8")) as {
+    verifyPolarWebhook(
+      raw,
+      { "webhook-id": id, "webhook-timestamp": ts, "webhook-signature": sig },
+      env.POLAR_WEBHOOK_SECRET,
+    );
+    event = JSON.parse(raw.toString("utf8")) as {
       type: string;
       data?: Record<string, unknown>;
     };
+  } catch (err) {
+    console.error("Polar webhook verification error", err);
+    res.status(400).json({ error: "Invalid webhook" });
+    return;
+  }
 
+  try {
     if (event.type === "order.paid" && event.data) {
       const data = event.data;
       const polarOrderId = typeof data.id === "string" ? data.id : undefined;
@@ -144,7 +172,7 @@ export async function polarWebhookHandler(req: Request, res: Response) {
 
     res.json({ ok: true });
   } catch (err) {
-    console.error("Polar webhook error", err);
-    res.status(400).json({ error: "Invalid webhook" });
+    console.error("Polar webhook processing error", err);
+    res.status(500).json({ error: "Webhook processing failed" });
   }
 }

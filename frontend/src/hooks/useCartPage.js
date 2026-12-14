@@ -6,8 +6,9 @@ import { apiFetch } from "../lib/api";
 import { useState } from "react";
 
 export default function useCartPage() {
-  const { getToken } = useAuth();
+  const { getToken, isSignedIn } = useAuth();
   const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [checkoutError, setCheckoutError] = useState(null);
 
   const items = useCart((s) => s.items);
   const setQty = useCart((s) => s.setQty);
@@ -36,24 +37,35 @@ export default function useCartPage() {
   }, 0);
 
   async function checkout() {
+    if (!isSignedIn || checkoutLoading) return;
+
+    setCheckoutError(null);
     setCheckoutLoading(true);
 
-    const body = {
-      items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
-    };
+    try {
+      const body = {
+        items: items.map((item) => ({
+          productId: item.productId,
+          quantity: item.quantity,
+        })),
+      };
 
-    const res = await apiFetch("/api/checkout", {
-      getToken,
-      method: "POST",
-      body,
-    });
+      const res = await apiFetch("/api/checkout", {
+        getToken,
+        method: "POST",
+        body,
+      });
 
-    if (res?.checkoutUrl) {
-      window.location.href = res.checkoutUrl;
-      return;
+      if (!res?.checkoutUrl) {
+        throw new Error("The checkout provider did not return a checkout URL.");
+      }
+
+      window.location.assign(res.checkoutUrl);
+    } catch (error) {
+      setCheckoutError(error instanceof Error ? error.message : "Could not start checkout.");
+    } finally {
+      setCheckoutLoading(false);
     }
-
-    setCheckoutLoading(false);
   }
 
   return {
@@ -66,5 +78,6 @@ export default function useCartPage() {
     subtotal,
     checkout,
     checkoutLoading,
+    checkoutError,
   };
 }
