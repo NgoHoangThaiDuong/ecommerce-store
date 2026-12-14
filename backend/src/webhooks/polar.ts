@@ -17,6 +17,29 @@ function checkoutSessionIdFromMetadata(order: Record<string, unknown>) {
   return typeof sessionId === "string" ? sessionId : undefined;
 }
 
+async function findCheckoutSessionId(order: Record<string, unknown>, checkoutId?: string) {
+  const metadataSessionId = checkoutSessionIdFromMetadata(order);
+  if (metadataSessionId) {
+    const [session] = await db
+      .select({ id: checkoutSessions.id })
+      .from(checkoutSessions)
+      .where(eq(checkoutSessions.id, metadataSessionId))
+      .limit(1);
+    if (session) return session.id;
+  }
+
+  if (checkoutId) {
+    const [session] = await db
+      .select({ id: checkoutSessions.id })
+      .from(checkoutSessions)
+      .where(eq(checkoutSessions.polarCheckoutId, checkoutId))
+      .limit(1);
+    if (session) return session.id;
+  }
+
+  return undefined;
+}
+
 function verifyPolarWebhook(
   raw: Buffer,
   headers: { "webhook-id": string; "webhook-timestamp": string; "webhook-signature": string },
@@ -145,7 +168,7 @@ export async function polarWebhookHandler(req: Request, res: Response) {
         return;
       }
 
-      const sessionId = checkoutSessionIdFromMetadata(data);
+      const sessionId = await findCheckoutSessionId(data, checkoutId);
 
       if (sessionId) {
         const ok = await fulfillCheckoutSession(sessionId, polarOrderId, checkoutId);
@@ -166,6 +189,15 @@ export async function polarWebhookHandler(req: Request, res: Response) {
         });
 
         res.status(500).json({ error: "Checkout fulfillment failed" });
+        return;
+      }
+
+      if (data.product_id === env.POLAR_CHECKOUT_PRODUCT_ID) {
+        console.error("Polar order.paid: local checkout session not found", {
+          checkoutId,
+          polarOrderId,
+        });
+        res.status(500).json({ error: "Checkout session not found" });
         return;
       }
     }
