@@ -18,6 +18,7 @@ import { Show, SignInButton } from "@clerk/react";
 function CartPage() {
   const {
     checkout,
+    checkoutError,
     checkoutLoading,
     items,
     lines,
@@ -157,6 +158,12 @@ function CartPage() {
                 </button>
               </SignInButton>
             </Show>
+
+            {checkoutError ? (
+              <p className="mt-3 text-sm text-error" role="alert">
+                {checkoutError}
+              </p>
+            ) : null}
 
             <p className="mt-4 flex items-start gap-2 text-xs text-base-content/60">
               <HeadphonesIcon className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
